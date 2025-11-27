@@ -1,0 +1,40 @@
+# Arquivos de documentação
+README.md
+fullstack-php-js-gis.md
+AI_PROPOSAL.md
+
+# Arquivos de desenvolvimento
+.git/
+.gitignore
+.env
+.env.local
+.env.development
+.env.test
+.env.production
+
+# Logs
+*.log
+logs/
+
+# Dependências
+node_modules/
+vendor/
+
+# Arquivos temporários
+tmp/
+temp/
+.tmp
+
+# Arquivos de sistema
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# IDE
+.vscode/
+.idea/
+*.sublime-*
+
+# Dados MySQL (não incluir no build)
+mysql_data/

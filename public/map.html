@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa Interativo - Property Research System</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+          crossorigin=""/>
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f8f9fc;
+            height: 100vh;
+            overflow: hidden; /* impede scroll da página inteira */
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #2c5aa0 0%, #1f4788 100%);
+            color: white;
+            padding: 15px 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: relative;
+            z-index: 1000;
+        }
+        
+        .header h1 {
+            font-size: 1.8em;
+            margin-bottom: 5px;
+        }
+        
+        .header p {
+            opacity: 0.9;
+            font-size: 1em;
+        }
+
+        /* ==== MODAL LATERAL DO FORMULÁRIO ==== */
+        .property-info {
+            position: fixed;
+            top: 80px;              /* mesmo “offset” usado no cálculo do mapa */
+            right: 20px;
+            bottom: 20px;
+            width: 380px;
+            max-width: 90vw;
+            background: rgba(255,255,255,0.98);
+            padding: 15px 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+            display: none;          /* inicia oculto, exibe via JS */
+            overflow-y: auto;       /* scroll só dentro do painel */
+            z-index: 1100;          /* acima do mapa e dos controles */
+        }
+
+        .property-info h3 {
+            color: #2c5aa0;
+            margin-bottom: 10px;
+            font-size: 1.2em;
+            padding-right: 28px; /* espaço pro botão de fechar */
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 8px;
+            right: 10px;
+            border: none;
+            background: transparent;
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+            color: #6c757d;
+            font-weight: 600;
+        }
+
+        .modal-close:hover {
+            color: #343a40;
+        }
+        
+        .property-details {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 8px 15px;
+            margin-bottom: 15px;
+        }
+        
+        .property-details .label {
+            font-weight: 600;
+            color: #495057;
+        }
+        
+        .property-details .value {
+            color: #212529;
+        }
+        
+        .coordinates {
+            font-family: 'Courier New', monospace;
+            background: #e9ecef;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+        
+        .notes-section {
+            border-top: 1px solid #dee2e6;
+            padding-top: 15px;
+        }
+        
+        .notes-title {
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .notes-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .note-item {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 8px;
+        }
+        
+        .note-text {
+            color: #495057;
+            line-height: 1.4;
+            margin-bottom: 8px;
+        }
+        
+        .note-date {
+            font-size: 0.85em;
+            color: #6c757d;
+            font-style: italic;
+        }
+        
+        .add-note-form {
+            border-top: 1px solid #dee2e6;
+            padding-top: 15px;
+            margin-top: 15px;
+        }
+        
+        .form-group {
+            margin-bottom: 12px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #495057;
+        }
+        
+        .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 14px;
+            resize: vertical;
+            min-height: 80px;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+            font-size: 14px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 3px 10px rgba(40, 167, 69, 0.3);
+        }
+        
+        .btn:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        #map {
+            height: calc(100vh - 80px);
+            width: 100%;
+        }
+        
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+        
+        .error {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #f8d7da;
+            color: #721c24;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #f5c6cb;
+            z-index: 1000;
+            max-width: 400px;
+        }
+        
+        .back-btn {
+            background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+            color: white;
+            padding: 8px 15px;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 14px;
+            transition: transform 0.2s;
+            display: inline-block;
+            margin-top: 10px;
+        }
+        
+        .back-btn:hover {
+            transform: translateY(-1px);
+            text-decoration: none;
+            color: white;
+        }
+        
+        @media (max-width: 768px) {
+            .header {
+                padding: 10px 15px;
+            }
+            
+            .header h1 {
+                font-size: 1.4em;
+            }
+            
+            #map {
+                height: calc(100vh - 60px);
+            }
+
+            /* Em telas menores, a "modal" ocupa quase a tela inteira */
+            .property-info {
+                top: 70px;
+                right: 10px;
+                left: 10px;
+                bottom: 10px;
+                width: auto;
+                max-width: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Mapa da Propriedade</h1>
+        <p id="header-subtitle">Carregando informações...</p>
+    </div>
+
+    <div id="loading" class="loading">
+        <p>Carregando dados da propriedade...</p>
+    </div>
+
+    <div id="error" class="error" style="display: none;">
+        <h3>Erro ao Carregar</h3>
+        <p id="error-message"></p>
+        <a href="/" class="back-btn">← Voltar ao Início</a>
+    </div>
+
+    <div id="map"></div>
+
+    <div id="property-info" class="property-info">
+        
+        <button type="button" class="modal-close" id="close-property-info">&times;</button>
+
+        <h3 id="property-name"></h3>
+        
+        <div class="property-details">
+            <span class="label">Endereço:</span>
+            <span class="value" id="property-address"></span>
+            
+            <span class="label">Coordenadas:</span>
+            <span class="value">
+                <span class="coordinates" id="property-coordinates"></span>
+            </span>
+            
+            <span class="label">Cadastrado em:</span>
+            <span class="value" id="property-date"></span>
+        </div>
+
+        <div class="notes-section">
+            <div class="notes-title">
+                Notas e Observações
+                <span id="notes-count"></span>
+            </div>
+            
+            <div id="notes-list" class="notes-list">
+                
+            </div>
+
+            <div class="add-note-form">
+                <form id="note-form">
+                    <div class="form-group">
+                        <label for="note-text">Adicionar Nova Nota:</label>
+                        <textarea 
+                            id="note-text" 
+                            name="note" 
+                            placeholder="Digite sua observação sobre esta propriedade..."
+                            maxlength="1000"
+                            required
+                        ></textarea>
+                    </div>
+                    <button type="submit" class="btn" id="submit-note">
+                        Adicionar Nota
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #dee2e6;">
+            <a href="/" class="back-btn">← Voltar ao Cadastro</a>
+        </div>
+    </div>
+
+    <!-- Leaflet JavaScript -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin=""></script>
+
+    <script>
+        
+        const urlParams = new URLSearchParams(window.location.search);
+        const propertyId = urlParams.get('id');
+
+        if (!propertyId) {
+            showError('ID da propriedade não fornecido na URL. Use: map.html?id=1');
+            document.getElementById('loading').style.display = 'none';
+        } else {
+            loadPropertyData(propertyId);
+        }
+
+        let map;
+        let marker;
+
+        function showError(message) {
+            document.getElementById('error-message').textContent = message;
+            document.getElementById('error').style.display = 'block';
+            document.getElementById('loading').style.display = 'none';
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').style.display = 'none';
+        }
+
+        async function loadPropertyData(id) {
+            try {
+                const response = await fetch(`/api/property.php?id=${id}`);
+                const data = await response.json();
+
+                if (!response.ok || data.error) {
+                    throw new Error(data.message || 'Erro ao carregar dados da propriedade');
+                }
+
+                hideLoading();
+                displayProperty(data.property, data.notes);
+                initializeMap(data.property);
+                
+            } catch (error) {
+                console.error('Erro:', error);
+                showError(error.message);
+            }
+        }
+
+        function displayProperty(property, notes) {
+            // Atualizar header
+            document.getElementById('header-subtitle').textContent = `ID: ${property.id} - ${property.name}`;
+
+            // Preencher informações da propriedade
+            document.getElementById('property-name').textContent = property.name;
+            document.getElementById('property-address').textContent = property.address;
+            document.getElementById('property-coordinates').textContent = 
+                `${property.latitude.toFixed(6)}, ${property.longitude.toFixed(6)}`;
+            document.getElementById('property-date').textContent = property.created_at_formatted;
+
+            // Exibir notas
+            displayNotes(notes);
+
+            // Mostrar painel de informações (modal lateral)
+            document.getElementById('property-info').style.display = 'block';
+
+            // Configurar formulário de adicionar nota
+            setupNoteForm(property.id);
+
+            // Configurar botão de fechar modal
+            const closeBtn = document.getElementById('close-property-info');
+            if (closeBtn && !closeBtn._hasListener) {
+                closeBtn.addEventListener('click', () => {
+                    document.getElementById('property-info').style.display = 'none';
+                });
+                // flag pra evitar registrar múltiplos listeners em recarregamentos
+                closeBtn._hasListener = true;
+            }
+        }
+
+        function displayNotes(notes) {
+            const notesCount = document.getElementById('notes-count');
+            const notesList = document.getElementById('notes-list');
+
+            notesCount.textContent = `(${notes.length})`;
+
+            if (notes.length === 0) {
+                notesList.innerHTML = '<p style="color: #6c757d; font-style: italic;">Nenhuma nota cadastrada ainda.</p>';
+                return;
+            }
+
+            const notesHtml = notes.map(note => `
+                <div class="note-item">
+                    <div class="note-text">${escapeHtml(note.note)}</div>
+                    <div class="note-date">Em: ${note.created_at_formatted}</div>
+                </div>
+            `).join('');
+
+            notesList.innerHTML = notesHtml;
+        }
+
+        function initializeMap(property) {
+            const coords = [property.latitude, property.longitude];
+
+            // Se o mapa já existe, só atualiza a view / marker e sai
+            if (map) {
+                map.setView(coords, 16);
+
+                if (marker) {
+                    marker.setLatLng(coords);
+                } else {
+                    marker = L.marker(coords).addTo(map);
+                }
+
+                return;
+            }
+
+            // Inicializa o mapa APENAS na primeira vez
+            map = L.map('map').setView(coords, 16);
+
+            // Adicionar tile layer do OpenStreetMap
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: ' OpenStreetMap contributors'
+            }).addTo(map);
+
+            // Adicionar marcador da propriedade
+            marker = L.marker(coords).addTo(map);
+
+            // Criar popup com informações
+            const popupContent = `
+                <div style="text-align: center; padding: 10px;">
+                    <h4 style="margin: 0 0 10px 0; color: #2c5aa0;">${escapeHtml(property.name)}</h4>
+                    <p style="margin: 0 0 10px 0; color: #495057;">${escapeHtml(property.address)}</p>
+                    <div style="font-family: monospace; background: #f8f9fa; padding: 8px; border-radius: 4px; font-size: 12px;">
+                        ${property.latitude.toFixed(6)}, ${property.longitude.toFixed(6)}
+                    </div>
+                </div>
+            `;
+
+            marker.bindPopup(popupContent).openPopup();
+
+            // Adicionar controles de zoom
+            L.control.zoom({
+                position: 'topright'
+            }).addTo(map);
+        }
+
+        function setupNoteForm(propertyId) {
+            const form = document.getElementById('note-form');
+            const submitBtn = document.getElementById('submit-note');
+            const noteText = document.getElementById('note-text');
+
+            if (form._hasListener) return;
+
+            form._hasListener = true;
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+
+                const note = noteText.value.trim();
+                if (!note) return;
+
+                submitBtn.disabled = true;
+                submitBtn.textContent = '⏳ Salvando...';
+
+                try {
+                    const response = await fetch('/api/add_note.php', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            property_id: propertyId,
+                            note: note
+                        })
+                    });
+
+                    const data = await response.json();
+
+                    if (!response.ok || data.error) {
+                        throw new Error(data.message || 'Erro ao adicionar nota');
+                    }
+
+                    // Recarregar dados da propriedade para mostrar nova nota
+                    loadPropertyData(propertyId);
+                    noteText.value = '';
+
+                } catch (error) {
+                    console.error('Erro ao adicionar nota:', error);
+                    alert('Erro ao adicionar nota: ' + error.message);
+                } finally {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Adicionar Nota';
+                }
+            });
+        }
+
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+    </script>
+</body>
+</html>

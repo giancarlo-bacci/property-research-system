@@ -1,0 +1,58 @@
+services:
+  web:
+    build: .
+    container_name: php-gis-web
+    ports:
+      - "80:80"
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      - db
+    networks:
+      - gis-network
+    environment:
+      - APACHE_DOCUMENT_ROOT=/var/www/html
+      - MYSQL_HOST=db
+      - MYSQL_DATABASE=property_research
+      - MYSQL_USER=gis_user
+      - MYSQL_PASSWORD=gis_password
+
+  db:
+    image: mysql:8.0
+    container_name: mysql-gis-db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: property_research
+      MYSQL_USER: gis_user
+      MYSQL_PASSWORD: gis_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql:/docker-entrypoint-initdb.d
+    networks:
+      - gis-network
+    command: --default-authentication-plugin=mysql_native_password
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: phpmyadmin-gis
+    restart: always
+    ports:
+      - "8080:80"
+    environment:
+      PMA_HOST: db
+      PMA_USER: gis_user
+      PMA_PASSWORD: gis_password
+    depends_on:
+      - db
+    networks:
+      - gis-network
+
+volumes:
+  mysql_data:
+
+networks:
+  gis-network:
+    driver: bridge
